@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>砂石最佳級配混合比計算系統</title>
+<!-- ═══ PWA META TAGS ═══ -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#58a6ff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="級配計算">
+<meta name="application-name" content="級配計算">
+<meta name="description" content="Fuller's Curve · ASTM C136 混凝土骨材級配混合比設計與優化工具">
+<!-- Apple Touch Icons -->
+<link rel="apple-touch-icon" sizes="152x152" href="icon-152x152.png">
+<link rel="apple-touch-icon" sizes="192x192" href="icon-192x192.png">
+<!-- Favicon -->
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192x192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512x512.png">
+<!-- ═══ SERVICE WORKER REGISTRATION ═══ -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => console.log('[PWA] SW registered:', reg.scope))
+      .catch(err => console.warn('[PWA] SW registration failed:', err));
+  });
+}
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+:root {
+  --bg:#0d1117; --surface:#161b22; --surface2:#21262d; --border:#30363d;
+  --accent:#58a6ff; --accent2:#3fb950; --accent3:#f78166; --accent4:#d2a8ff;
+  --text:#e6edf3; --text2:#8b949e; --text3:#c9d1d9; --gold:#e3b341; --radius:8px;
+  --header-h:60px; --tab-h:46px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Noto Sans TC',sans-serif;background:var(--bg);color:var(--text);font-size:14px;display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+header{
+  height:var(--header-h);flex-shrink:0;
+  background:linear-gradient(135deg,#0d1117,#161b22);
+  border-bottom:1px solid var(--border);
+  padding:0 20px;display:flex;align-items:center;gap:12px;z-index:200;
+}
+.logo{width:34px;height:34px;flex-shrink:0;background:linear-gradient(135deg,var(--accent),var(--accent4));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;}
+.htext h1{font-size:clamp(13px,2vw,17px);font-weight:700;letter-spacing:.3px;}
+.htext p{font-size:11px;color:var(--text2);margin-top:1px;}
+.hbadge{margin-left:auto;background:rgba(88,166,255,.1);border:1px solid rgba(88,166,255,.3);color:var(--accent);padding:3px 10px;border-radius:20px;font-size:10px;font-family:'JetBrains Mono',monospace;white-space:nowrap;}
+
+/* ── TAB BAR ── */
+.tab-bar{
+  height:var(--tab-h);flex-shrink:0;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:stretch;padding:0 12px;gap:2px;
+  overflow-x:auto;overflow-y:hidden;z-index:200;
+}
+.tab-bar::-webkit-scrollbar{height:0;}
+.tab-btn{
+  background:none;border:none;cursor:pointer;
+  color:var(--text2);font-family:'Noto Sans TC',sans-serif;
+  font-size:13px;font-weight:500;
+  padding:0 14px;border-bottom:2px solid transparent;
+  transition:all .2s;display:flex;align-items:center;gap:6px;
+  white-space:nowrap;flex-shrink:0;
+}
+.tab-btn:hover{color:var(--text3);background:rgba(255,255,255,.03);}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-num{width:18px;height:18px;border-radius:50%;background:var(--surface2);font-size:10px;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;}
+.tab-btn.active .tab-num{background:rgba(88,166,255,.2);color:var(--accent);}
+
+/* ── TAB COLOUR TINTS ── */
+.tab-btn:nth-child(1).active{background:rgba(88,166,255,.08);border-bottom-color:#58a6ff;color:#58a6ff;}
+.tab-btn:nth-child(2).active{background:rgba(63,185,80,.08); border-bottom-color:#3fb950;color:#3fb950;}
+.tab-btn:nth-child(3).active{background:rgba(227,179,65,.08);border-bottom-color:#e3b341;color:#e3b341;}
+.tab-btn:nth-child(4).active{background:rgba(247,129,102,.08);border-bottom-color:#f78166;color:#f78166;}
+.tab-btn:nth-child(1).active .tab-num{background:rgba(88,166,255,.2);color:#58a6ff;}
+.tab-btn:nth-child(2).active .tab-num{background:rgba(63,185,80,.2); color:#3fb950;}
+.tab-btn:nth-child(3).active .tab-num{background:rgba(227,179,65,.2);color:#e3b341;}
+.tab-btn:nth-child(4).active .tab-num{background:rgba(247,129,102,.2);color:#f78166;}
+
+/* ── SCROLL ── */
+.scroll-area{flex:1;overflow-y:auto;overflow-x:hidden;}
+.scroll-area::-webkit-scrollbar{width:5px;}
+.scroll-area::-webkit-scrollbar-track{background:var(--bg);}
+.scroll-area::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* ── MAIN ── */
+main{padding:16px 20px;width:100%;max-width:1440px;margin:0 auto;}
+.page{display:none;}
+.page.active{display:block;animation:fadeIn .25s ease;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── CARDS ── */
+.section-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;}
+.section-header{padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;font-weight:600;font-size:12px;color:var(--text3);flex-wrap:wrap;}
+.section-header .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.section-body{padding:14px;}
+
+/* ── GRIDS ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:860px){.grid-2{grid-template-columns:1fr;}}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+@media(max-width:600px){.grid-3{grid-template-columns:1fr;}}
+
+/* ── SIEVE TABLE ── */
+.sieve-table{width:100%;border-collapse:collapse;font-size:12px;}
+.sieve-table th{background:var(--surface2);color:var(--text2);padding:7px 8px;text-align:center;border-bottom:1px solid var(--border);font-weight:500;font-size:11px;}
+.sieve-table td{padding:5px 7px;text-align:center;border-bottom:1px solid rgba(48,54,61,.4);}
+.sieve-table tr:last-child td{border-bottom:none;}
+.sieve-label{color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(255,255,255,.02);}
+.astm-label{color:var(--accent4);font-size:10px;font-family:'JetBrains Mono',monospace;}
+.cp-cell{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text2);}
+.sieve-input{width:68px;background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);padding:4px 6px;text-align:right;font-family:'JetBrains Mono',monospace;font-size:11px;transition:border-color .2s;}
+.sieve-input:focus{outline:none;border-color:var(--accent);}
+.sieve-input.invalid{border-color:var(--accent3);}
+
+/* ── FORM ── */
+.form-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.form-label{color:var(--text2);font-size:12px;min-width:68px;}
+select,input[type=number],input[type=text],input[type=date]{background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);padding:6px 8px;font-family:'Noto Sans TC',sans-serif;font-size:12px;transition:border-color .2s;}
+select:focus,input:focus{outline:none;border-color:var(--accent);}
+select option{background:var(--surface2);}
+
+/* ── BUTTONS ── */
+.btn{padding:6px 14px;border-radius:6px;border:none;font-family:'Noto Sans TC',sans-serif;font-size:12px;font-weight:500;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#0d1117;}
+.btn-primary:hover{background:#79c0ff;transform:translateY(-1px);}
+.btn-success{background:var(--accent2);color:#0d1117;}
+.btn-success:hover{background:#56d364;}
+.btn-outline{background:transparent;color:var(--text2);border:1px solid var(--border);}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent);}
+.btn-print{background:var(--gold);color:#0d1117;}
+.btn-print:hover{background:#f0c54c;}
+.btn-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+
+/* ── STAT CHIPS ── */
+.stat-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.stat-chip{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;flex:1;min-width:100px;}
+.stat-chip .label{font-size:10px;color:var(--text2);margin-bottom:2px;}
+.stat-chip .value{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;color:var(--accent);}
+.stat-chip .unit{font-size:10px;color:var(--text2);margin-left:2px;}
+
+/* ── CHART ── */
+.chart-wrap{position:relative;background:var(--bg);border-radius:6px;border:1px solid var(--border);padding:12px;}
+
+/* ── RESULT TABLE ── */
+.result-table{width:100%;border-collapse:collapse;font-size:12px;}
+.result-table th{background:rgba(88,166,255,.08);color:var(--accent);padding:8px 10px;text-align:left;border-bottom:1px solid rgba(88,166,255,.2);font-weight:500;font-size:11px;}
+.result-table td{padding:7px 10px;border-bottom:1px solid rgba(48,54,61,.4);color:var(--text3);}
+.result-table tr:hover td{background:rgba(255,255,255,.015);}
+.mono{font-family:'JetBrains Mono',monospace;}
+
+/* ── ALERTS ── */
+.alert{padding:9px 12px;border-radius:6px;margin-bottom:12px;font-size:12px;display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;}
+.alert-info{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.25);color:var(--accent);}
+.alert-ok  {background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.25);color:var(--accent2);}
+
+/* ── SLIDER ── */
+.slider-wrap{display:flex;align-items:center;gap:10px;flex:1;}
+input[type=range]{-webkit-appearance:none;height:4px;background:var(--border);border-radius:2px;flex:1;min-width:60px;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);cursor:pointer;}
+.slider-val{font-family:'JetBrains Mono',monospace;color:var(--accent);font-weight:600;font-size:13px;min-width:32px;}
+
+/* ── n CARDS ── */
+.n-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+@media(max-width:500px){.n-cards{grid-template-columns:1fr;}}
+.n-card{background:var(--surface2);border:2px solid transparent;border-radius:6px;padding:10px 11px;cursor:pointer;transition:all .2s;}
+.n-card:hover{border-color:var(--border);}
+.n-card.selected{border-color:var(--accent);background:rgba(88,166,255,.06);}
+.n-card .n-val{font-family:'JetBrains Mono',monospace;font-size:19px;font-weight:700;color:var(--accent);}
+.n-card .n-label{font-size:10px;color:var(--text2);margin-top:3px;line-height:1.5;}
+
+/* ── PROGRESS ── */
+.prog-bar-wrap{background:var(--border);border-radius:3px;height:5px;overflow:hidden;}
+.prog-bar{height:100%;border-radius:3px;transition:width .5s ease;}
+
+/* ── REPORT ── */
+.report-title{font-size:16px;font-weight:700;color:var(--text);border-left:4px solid var(--accent);padding-left:10px;margin-bottom:12px;}
+.info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+@media(max-width:640px){.info-grid{grid-template-columns:1fr 1fr;}}
+.info-item{background:var(--surface2);border-radius:6px;padding:9px 11px;}
+.info-item .i-label{font-size:10px;color:var(--text2);}
+.info-item .i-val{font-size:13px;font-weight:600;color:var(--text);margin-top:2px;font-family:'JetBrains Mono',monospace;}
+.tip{font-size:11px;color:var(--text2);font-style:italic;}
+.mt-8{margin-top:8px;}.mt-12{margin-top:12px;}
+
+/* ── REPORT STYLES ── */
+.rpt-cover{margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid var(--border);}
+.rpt-main-title{font-size:28px;font-weight:700;color:var(--text);letter-spacing:.5px;}
+.rpt-sub-title{font-size:12px;color:var(--text2);margin-top:4px;}
+.rpt-section{margin-bottom:22px;}
+.rpt-sec-title{font-size:15px;font-weight:700;color:var(--text);border-left:4px solid var(--accent);padding-left:10px;margin-bottom:12px;}
+
+/* ── PRINT ── */
+@media print{
+  header,.tab-bar,.btn,.btn-bar,.no-print{display:none!important;}
+  html,body{height:auto;overflow:visible;}
+  .scroll-area{overflow:visible;}
+  .page{display:none!important;}
+  #page-3{display:block!important;}
+  body{background:#fff;color:#000;font-size:11px;}
+  .section-card{border:1px solid #ccc;page-break-inside:avoid;margin-bottom:8px;}
+  .section-header{background:#f0f0f0;color:#333;}
+  .chart-wrap{display:none!important;}
+  .result-table td,.result-table th{color:#333!important;border-color:#ccc!important;}
+  .result-table th{background:#f0f0f0!important;}
+  .stat-chip{background:#f5f5f5;border:1px solid #ccc;}
+  .stat-chip .value,.stat-chip .label{color:#333!important;}
+  .rpt-cover{border-bottom-color:#ccc;}
+  .rpt-main-title,.rpt-sec-title{color:#000;}
+  .rpt-sub-title{color:#555;}
+  .rpt-sec-title{border-left-color:#333;}
+  .info-item{background:#f5f5f5;border:1px solid #ccc;}
+  .info-item .i-label,.info-item .i-val{color:#333!important;}
+  .rpt-section{page-break-inside:avoid;}
+  img[id^="rpt-"]{display:block!important;width:100%!important;max-width:100%!important;page-break-inside:avoid;}
+  [id$="-ph"]{display:none!important;}
+  .astm-label{color:#555!important;}
+  .mono{color:#333!important;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">​📈</div>
+  <div class="htext">
+    <h1>砂石最佳級配混合比計算系統</h1>
+    <p>— Fuller's Curve · ASTM C136</p>
+  </div>
+  <div class="hbadge">v3.0 · 2026</div>
+</header>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab(0)"><span class="tab-num">1</span>篩分析</button>
+  <button class="tab-btn" onclick="switchTab(1)"><span class="tab-num">2</span>理想級配</button>
+  <button class="tab-btn" onclick="switchTab(2)"><span class="tab-num">3</span>計算分析</button>
+  <button class="tab-btn" onclick="switchTab(3)"><span class="tab-num">4</span>報告列印</button>
+</div>
+
+<div class="scroll-area">
+<main>
+
+<!-- ══ PAGE 1：篩分析輸入 ══ -->
+<div class="page active" id="page-0">
+
+  <!-- 細骨材（細砂 + 粗砂）共用篩號，ASTM C136 Fine，由大至小 -->
+  <div class="section-card">
+    <div class="section-header">
+      <span class="dot" style="background:#58a6ff"></span>
+      細骨材篩分析— ASTM C136
+    </div>
+    <div class="section-body">
+      <div style="overflow-x:auto;">
+        <table class="sieve-table" id="table-sand"></table>
+      </div>
+      <div class="stat-row mt-12" id="stats-sand"></div>
+    </div>
+  </div>
+
+  <!-- 粗骨材（粗石 + 細石）共用篩號，ASTM C136 Coarse，由大至小 -->
+  <div class="section-card">
+    <div class="section-header">
+      <span class="dot" style="background:#3fb950"></span>
+      粗骨材篩分析— ASTM C136
+    </div>
+    <div class="section-body">
+      <div style="overflow-x:auto;">
+        <table class="sieve-table" id="table-gravel"></table>
+      </div>
+      <div class="stat-row mt-12" id="stats-gravel"></div>
+    </div>
+  </div>
+
+  <div class="btn-bar no-print">
+    <button class="btn btn-outline" onclick="loadDefaults()">📋 載入預設範例</button>
+    <button class="btn btn-outline" onclick="clearAll()">🗑 清除全部</button>
+    <button class="btn btn-primary" onclick="switchTab(1)" style="margin-left:auto">下一步：理想級配 →</button>
+  </div>
+</div>
+
+<!-- ══ PAGE 2：理想級配曲線 ══ -->
+<div class="page" id="page-1">
+  <div class="grid-2" style="align-items:start">
+    <div>
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#58a6ff"></span>混凝土類型與 n 值設定</div>
+        <div class="section-body">
+          
+          <div class="form-row">
+            <span class="form-label">自行選訂 n</span>
+            <div class="slider-wrap">
+              <input type="range" id="n-slider" min="0.2" max="0.6" step="0.01" value="0.42" oninput="onNSlider(this.value)">
+              <span class="slider-val" id="n-display">0.42</span>
+            </div>
+          </div>
+          <div class="form-row">
+            <span class="form-label">D₀ (mm)=<input type="number" id="x0-val" value="0.075" step="0.001" min="0.001" style="width:70px" "margin-left:10px"oninput="drawIdealChart()"></span>
+            <span class="form-label" style="margin-left:10px">D<sub>max</sub>=
+            <input type="hidden" id="xmax-val" value="25">
+            <span id="xmax-display" style="display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:5px;padding:5px 10px;font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--accent);min-width:90px">
+              <span id="xmax-text">25.0 mm</span>
+              <span style="font-size:10px;color:var(--text2)"></span>
+            </span></span>
+          </div>
+          <div class="form-row">
+            <span class="form-label">混凝土類型：</span>
+            <select id="conc-type" style="flex:1" onchange="onConcTypeChange(this.value)">
+              <option value="抗彎混凝土">抗彎混凝土</option>
+              <option selected value="結構混凝土">結構混凝土</option>
+              <option value="泵送混凝土">泵送混凝土</option>
+              <option value="高流動混凝土(HFC)">高流動混凝土(HFC)</option>
+              <option value="自充填混凝土(SCC)">自充填混凝土(SCC)</option>
+
+            </select>
+          </div>
+          <div id="ideal-formula" class="alert alert-info" style="font-size:12px;margin-top:4px;line-height:1.4"></div>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#e3b341"></span>說明</div>
+        <div class="section-body" style="font-size:11px;color:var(--text2);line-height:1.9">
+          <div>轉化 Fuller 曲線：<code style="color:var(--accent)">YTi = Tₙ·(Di−D₀)ⁿ</code></div>
+          <div style="margin-top:6px">
+            <span style="color:#58a6ff">■</span> 結構混凝土 n=0.42　
+            <span style="color:#3fb950">■</span> 泵送混凝土 n=0.40<br>
+            <span style="color:#e3b341">■</span> 高流動(HFC) n=0.35　
+            <span style="color:#d2a8ff">■</span> 自充填(SCC) n=0.32　
+            <span style="color:#f78166">■</span> 抗彎混凝土 n=0.45
+          </div>
+          <div style="margin-top:4px;color:var(--text2)">選擇混凝土類型可自動設定初始 n 值，再以滑桿微調。</div>
+        </div>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-header"><span class="dot" style="background:#3fb950"></span>理想級配曲線圖</div>
+      <div class="section-body">
+        <div class="chart-wrap"><canvas id="ideal-chart"></canvas></div>
+        <div class="tip mt-8">💡 計算後，混合級配曲線（橘色虛線）將疊加顯示</div>
+      </div>
+    </div>
+  </div>
+  <div class="btn-bar no-print">
+    <button class="btn btn-outline" onclick="switchTab(0)">← 返回篩分析</button>
+    <button class="btn btn-primary" onclick="switchTab(2)" style="margin-left:auto">下一步：計算分析 →</button>
+  </div>
+</div>
+
+<!-- ══ PAGE 3：計算分析 ══ -->
+<div class="page" id="page-2">
+  <div class="section-card">
+    <div class="section-header"><span class="dot" style="background:#58a6ff"></span>計算設定</div>
+    <div class="section-body">
+      <div class="form-row">
+        <span class="form-label">搜尋步長</span>
+        <select id="step-size" style="width:86px">
+          <option value="0.05">5%</option>
+          <option value="0.025" selected>2.5%</option>
+          <option value="0.01">1%</option>
+        </select>
+        <button class="btn btn-success" onclick="runCalculation()" style="margin-left:10px">▶ 開始計算</button>
+      </div>
+      <div id="calc-status" class="alert alert-info" style="display:none"></div>
+    </div>
+  </div>
+
+  <div id="result-area" style="display:none">
+    <div class="stat-row" id="result-stats"></div>
+    <div class="grid-2">
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#3fb950"></span>最佳混合比例</div>
+        <div class="section-body">
+          <table class="result-table" id="ratio-table"></table>
+          <div id="ratio-bars" class="mt-12"></div>
+        </div>
+      </div>
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#d2a8ff"></span>各篩號通過率對比</div>
+        <div class="section-body" style="overflow-x:auto">
+          <table class="result-table" id="sieve-result-table"></table>
+        </div>
+      </div>
+    </div>
+    <div class="section-card">
+      <div class="section-header"><span class="dot" style="background:#e3b341"></span>混合級配曲線（同步更新至理想級配頁）</div>
+      <div class="section-body"><div class="chart-wrap"><canvas id="result-chart"></canvas></div></div>
+    </div>
+    <div class="section-card">
+      <div class="section-header"><span class="dot" style="background:#f78166"></span>各粒料組合 S 值比較</div>
+      <div class="section-body"><div class="chart-wrap"><canvas id="s-chart"></canvas></div></div>
+    </div>
+  </div>
+
+  <div class="btn-bar no-print">
+    <button class="btn btn-outline" onclick="switchTab(1)">← 返回理想級配</button>
+    <button class="btn btn-primary" onclick="switchTab(3)" style="margin-left:auto">報告列印 →</button>
+  </div>
+</div>
+
+<!-- ══ PAGE 4：報告列印 ══ -->
+<div class="page" id="page-3">
+  <!-- 控制列（不列印）-->
+  <div class="section-card no-print">
+    <div class="section-header"><span class="dot" style="background:#e3b341"></span>報告輸出設定</div>
+    <div class="section-body">
+      <div class="form-row">
+        <span class="form-label">專案名稱</span>
+        <input type="text" id="rpt-project" value="混凝土配比設計" style="flex:1;max-width:220px">   
+        <span class="form-label" style="margin-left:1px">報告日期</span>
+        <input type="date" id="rpt-date" style="width:138px">
+          <span style="flex-basis: 100%; height: 0px;"></span>
+        <span class="form-label" style="margin-left:1px">設計者</span>
+        <input type="text" id="rpt-designer" style="width:100px">
+        <button class="btn btn-print" onclick="printReport()" style="margin-left:auto">🖨 列印 / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ 報告本體（列印範圍）══ -->
+  <div id="report-content">
+
+    <!-- 表頭 -->
+    <div class="rpt-cover">
+      <div class="rpt-main-title">​📈砂石最佳級配計算報告</div>
+      <div class="rpt-sub-title">Aggregate Mix Design Report — ASTM C136 / Fuller's Curve</div>
+      <div id="rpt-meta" class="info-grid" style="margin-top:14px"></div>
+    </div>
+
+    <!-- 一、篩分析數據 -->
+    <div class="rpt-section">
+      <div class="rpt-sec-title">一、篩分析數據</div>
+      <div style="margin-bottom:10px;font-size:11px;color:var(--text2)">細骨材 Fine Aggregate（ASTM C136，篩號由大至小）</div>
+      <div style="overflow-x:auto;margin-bottom:18px"><table class="result-table" id="rpt-sand-table"></table></div>
+      <div style="margin-bottom:10px;font-size:11px;color:var(--text2)">粗骨材 Coarse Aggregate（ASTM C136，篩號由大至小）</div>
+      <div style="overflow-x:auto"><table class="result-table" id="rpt-gravel-table"></table></div>
+    </div>
+
+    <!-- 二、理想級配曲線 -->
+    <div class="rpt-section">
+      <div class="rpt-sec-title">二、理想級配曲線</div>
+      <div id="rpt-ideal-params" class="section-card" style="margin-bottom:12px"><div class="section-body"></div></div>
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#58a6ff"></span>理想級配曲線圖（Fuller 轉化曲線）</div>
+        <div class="section-body" style="text-align:center">
+          <img id="rpt-ideal-img" src="" alt="理想級配曲線" style="width:100%;max-width:680px;height:auto;display:none;border-radius:4px;">
+          <div id="rpt-ideal-ph" style="color:var(--text2);font-size:12px;padding:16px">請先至理想級配頁設定參數</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 三、最佳混合比例 -->
+    <div class="rpt-section">
+      <div class="rpt-sec-title">三、最佳混合比例</div>
+      <!-- 儀盤 -->
+      <div class="stat-row" id="rpt-result-stats" style="margin-bottom:14px"></div>
+      <!-- 分析表（canvas繪製成PNG，確保列印有進度條）-->
+      <div style="margin-bottom:14px;text-align:center">
+        <img id="rpt-ratio-img" src="" alt="最佳混合比例表" style="width:100%;max-width:700px;height:auto;display:none;border-radius:6px;border:1px solid #e0e0e0;">
+        <table class="result-table" id="rpt-ratio-table" style="display:none"></table>
+      </div>
+      <!-- 混合級配曲線圖 -->
+      <div class="section-card" style="margin-bottom:12px">
+        <div class="section-header"><span class="dot" style="background:#f78166"></span>混合級配曲線（與理想曲線對比）</div>
+        <div class="section-body" style="text-align:center">
+          <img id="rpt-mix-img" src="" alt="混合級配曲線" style="width:100%;max-width:680px;height:auto;display:none;border-radius:4px;">
+          <div id="rpt-mix-ph" style="color:var(--text2);font-size:12px;padding:16px">請先執行計算</div>
+        </div>
+      </div>
+      <!-- S 值比較圖 -->
+      <div class="section-card">
+        <div class="section-header"><span class="dot" style="background:#e3b341"></span>各粒料組合 S 值比較</div>
+        <div class="section-body" style="text-align:center">
+          <img id="rpt-sbar-img" src="" alt="S值比較" style="width:100%;max-width:680px;height:auto;display:none;border-radius:4px;">
+          <div id="rpt-sbar-ph" style="color:var(--text2);font-size:12px;padding:16px">請先執行計算</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 四、級配偏差評估 -->
+    <div class="rpt-section">
+      <div class="rpt-sec-title">四、級配偏差評估</div>
+      <div style="overflow-x:auto"><table class="result-table" id="rpt-sieve-table"></table></div>
+    </div>
+
+    <!-- 五、結論與建議 -->
+    <div class="rpt-section">
+      <div class="rpt-sec-title">五、結論與建議</div>
+      <div class="section-card"><div class="section-body" id="rpt-conclusion-body"></div></div>
+    </div>
+
+  </div><!-- /report-content -->
+</div>
+
+</main>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  ASTM C136 SIEVE DEFINITIONS
+// ═══════════════════════════════════════
+
+// Fine aggregate — sorted LARGE → SMALL (ASTM C136)
+// Standard sieves: 3/8", #4, #8, #16, #30, #50, #100, #200
+const SAND_SIEVES = [
+  { mm:9.500, label:'9.500', astm:'3/8"' },
+  { mm:4.750, label:'4.750', astm:'#4'   },
+  { mm:2.360, label:'2.360', astm:'#8'   },
+  { mm:1.180, label:'1.180', astm:'#16'  },
+  { mm:0.600, label:'0.600', astm:'#30'  },
+  { mm:0.300, label:'0.300', astm:'#50'  },
+  { mm:0.150, label:'0.150', astm:'#100' },
+  { mm:0.075, label:'0.075', astm:'#200' },
+];
+
+// Coarse aggregate — sorted LARGE → SMALL (ASTM C136)
+// Standard sieves: 2", 1-1/2", 1", 3/4", 1/2", 3/8", #4
+const GRAVEL_SIEVES = [
+  { mm:50.00, label:'50.0',  astm:'2"'     },
+  { mm:37.50, label:'37.5',  astm:'1-1/2"' },
+  { mm:25.00, label:'25.0',  astm:'1"'     },
+  { mm:19.00, label:'19.0',  astm:'3/4"'   },
+  { mm:12.50, label:'12.5',  astm:'1/2"'   },
+  { mm: 9.50, label:'9.50',  astm:'3/8"'   },
+  { mm: 4.75, label:'4.75',  astm:'#4'     },
+];
+
+// All sieves union, sorted ascending (for chart x-axis and calculation)
+const ALL_MM_ASC = [...new Set([
+  ...SAND_SIEVES.map(s=>s.mm),
+  ...GRAVEL_SIEVES.map(s=>s.mm)
+])].sort((a,b)=>a-b);
+
+const ALL_LABELS = ALL_MM_ASC.map(v=>{
+  if(v>=10) return v.toFixed(1);
+  if(v>=1)  return v.toFixed(2);
+  return v.toFixed(3);
+});
+
+function getASTMLabel(mm){
+  const all=[...SAND_SIEVES,...GRAVEL_SIEVES];
+  const f=all.find(s=>Math.abs(s.mm-mm)<0.01);
+  return f?f.astm:'—';
+}
+
+let currentN=0.42;
+let charts={};
+let calcResult=null;
+
+// ── DEFAULT RETAINED WEIGHTS (g) — large→small sieve order ──
+// Values are illustrative retained weights that reproduce typical gradings
+const DEFAULTS={
+  fs:[  0,  0,  0,  6, 24, 66, 70, 34],  // fine sand  → SAND_SIEVES order
+  cs:[  0,  0,  9, 45, 70, 78, 60, 21],  // coarse sand (total ~283g)
+  cg:[  0, 15, 85,115, 95, 45, 35],      // coarse gravel → GRAVEL_SIEVES order
+  fg:[  0,  0,  0,  0, 30,105, 65],      // fine gravel
+};
+
+// ═══════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════
+document.addEventListener('DOMContentLoaded',()=>{
+  buildSandTable();
+  buildGravelTable();
+  loadDefaults();
+  document.getElementById('rpt-date').value=new Date().toISOString().split('T')[0];
+  // Set initial n from default concrete type
+  const defaultType = document.getElementById('conc-type').value;
+  currentN = CONC_N_PRESET[defaultType] ?? 0.42;
+  document.getElementById('n-slider').value = currentN;
+  document.getElementById('n-display').textContent = currentN.toFixed(2);
+  syncDmaxFromCg();
+  drawIdealChart();
+});
+
+function buildSandTable(){
+  const t=document.getElementById('table-sand');
+  t.innerHTML=`
+  <thead>
+    <tr>
+      <th rowspan="2">篩號 (mm)</th>
+      <th rowspan="2">ASTM</th>
+      <th colspan="2" style="color:#58a6ff;border-left:1px solid var(--border)">細砂 Fine Sand</th>
+      <th colspan="2" style="color:#d2a8ff;border-left:1px solid var(--border)">粗砂 Coarse Sand</th>
+    </tr>
+    <tr>
+      <th style="color:#58a6ff;border-left:1px solid var(--border)">留篩重 (g)</th>
+      <th style="color:#8b949e">累積通過率</th>
+      <th style="color:#d2a8ff;border-left:1px solid var(--border)">留篩重 (g)</th>
+      <th style="color:#8b949e">累積通過率</th>
+    </tr>
+  </thead>
+  <tbody>${SAND_SIEVES.map((s,i)=>`
+    <tr>
+      <td class="sieve-label">${s.label}</td>
+      <td class="astm-label">${s.astm}</td>
+      <td style="border-left:1px solid var(--border)">
+        <input class="sieve-input" id="fs-r${i}" type="number" min="0" placeholder="—" oninput="recalcSand()">
+      </td>
+      <td class="cp-cell" id="fs-cp${i}">—</td>
+      <td style="border-left:1px solid var(--border)">
+        <input class="sieve-input" id="cs-r${i}" type="number" min="0" placeholder="—" oninput="recalcSand()">
+      </td>
+      <td class="cp-cell" id="cs-cp${i}">—</td>
+    </tr>`).join('')}
+  </tbody>`;
+}
+
+function buildGravelTable(){
+  const t=document.getElementById('table-gravel');
+  t.innerHTML=`
+  <thead>
+    <tr>
+      <th rowspan="2">篩號 (mm)</th>
+      <th rowspan="2">ASTM</th>
+      <th colspan="2" style="color:#3fb950;border-left:1px solid var(--border)">細石 Fine Gravel</th>
+      <th colspan="2" style="color:#e3b341;border-left:1px solid var(--border)">粗石 Coarse Gravel</th>
+    </tr>
+    <tr>
+      <th style="color:#3fb950;border-left:1px solid var(--border)">留篩重 (g)</th>
+      <th style="color:#8b949e">累積通過率</th>
+      <th style="color:#e3b341;border-left:1px solid var(--border)">留篩重 (g)</th>
+      <th style="color:#8b949e">累積通過率</th>
+    </tr>
+  </thead>
+  <tbody>${GRAVEL_SIEVES.map((s,i)=>`
+    <tr>
+      <td class="sieve-label">${s.label}</td>
+      <td class="astm-label">${s.astm}</td>
+      <td style="border-left:1px solid var(--border)">
+        <input class="sieve-input" id="fg-r${i}" type="number" min="0" placeholder="—" oninput="recalcGravel()">
+      </td>
+      <td class="cp-cell" id="fg-cp${i}">—</td>
+      <td style="border-left:1px solid var(--border)">
+        <input class="sieve-input" id="cg-r${i}" type="number" min="0" placeholder="—" oninput="recalcGravel()">
+      </td>
+      <td class="cp-cell" id="cg-cp${i}">—</td>
+    </tr>`).join('')}
+  </tbody>`;
+}
+
+// ═══════════════════════════════════════
+//  LOAD / CLEAR
+// ═══════════════════════════════════════
+function loadDefaults(){
+  ['fs','cs'].forEach(id=>{
+    DEFAULTS[id].forEach((v,i)=>{ const el=document.getElementById(`${id}-r${i}`); if(el) el.value=v; });
+  });
+  ['cg','fg'].forEach(id=>{
+    DEFAULTS[id].forEach((v,i)=>{ const el=document.getElementById(`${id}-r${i}`); if(el) el.value=v; });
+  });
+  recalcSand(); recalcGravel();
+}
+function clearAll(){
+  ['fs','cs'].forEach(id=>SAND_SIEVES.forEach((_,i)=>{ const el=document.getElementById(`${id}-r${i}`); if(el) el.value=''; }));
+  ['cg','fg'].forEach(id=>GRAVEL_SIEVES.forEach((_,i)=>{ const el=document.getElementById(`${id}-r${i}`); if(el) el.value=''; }));
+  recalcSand(); recalcGravel();
+}
+
+// ═══════════════════════════════════════
+//  RECALC — input is retained weight (g), large→small sieve order
+//  Computes: individual passing%, cumulative passing% (displayed)
+// ═══════════════════════════════════════
+function recalcPair(ids, sieves){
+  ids.forEach(id=>{
+    const retained=sieves.map((_,i)=>{
+      const v=parseFloat(document.getElementById(`${id}-r${i}`)?.value);
+      return isNaN(v)||v<0?0:v;
+    });
+    // Total sample weight = sum of all retained + pan (assume pan=0 for simplicity)
+    const total=retained.reduce((a,b)=>a+b,0);
+    // Individual passing% for sieve i = (total - cumulative retained up to and including i) / total * 100
+    // cumRetained[i] = sum of retained[0..i]
+    let cumRetained=0;
+    const cumPassing=retained.map(r=>{
+      cumRetained+=r;
+      return total>0?Math.max(0,Math.min(100,(total-cumRetained)/total*100)):null;
+    });
+    cumPassing.forEach((cp,i)=>{
+      const cpEl=document.getElementById(`${id}-cp${i}`);
+      if(cpEl) cpEl.textContent=total>0&&cp!==null?cp.toFixed(1)+'%':'—';
+      // Validate: retained weights must be non-negative (already enforced by min=0)
+      const inp=document.getElementById(`${id}-r${i}`);
+      if(inp) inp.classList.remove('invalid');
+    });
+    // Store computed cumulative passing for later use by mapToAllSieves
+    if(!window._cpCache) window._cpCache={};
+    window._cpCache[id]=cumPassing;
+  });
+}
+
+function recalcSand(){
+  recalcPair(['fs','cs'], SAND_SIEVES);
+  updateSandStats();
+}
+function recalcGravel(){
+  recalcPair(['cg','fg'], GRAVEL_SIEVES);
+  updateGravelStats();
+  syncDmaxFromCg();
+}
+
+function getFM(id){
+  // ASTM FM = sum of (100 - cumulative passing) for #4,#8,#16,#30,#50,#100 / 100
+  const fmMm=[4.750,2.360,1.180,0.600,0.300,0.150];
+  const cp=(window._cpCache&&window._cpCache[id])||[];
+  let sum=0;
+  fmMm.forEach(mm=>{
+    const idx=SAND_SIEVES.findIndex(s=>Math.abs(s.mm-mm)<0.01);
+    if(idx>=0&&cp[idx]!=null) sum+=(100-cp[idx]);
+  });
+  return (sum/100).toFixed(2);
+}
+
+function updateSandStats(){
+  const el=document.getElementById('stats-sand');
+  if(!el) return;
+  el.innerHTML=`
+    <div class="stat-chip"><div class="label" style="color:#58a6ff">細砂 細度模數 FM</div><div class="value" style="color:#58a6ff">${getFM('fs')}</div></div>
+    <div class="stat-chip"><div class="label" style="color:#d2a8ff">粗砂 細度模數 FM</div><div class="value" style="color:#d2a8ff">${getFM('cs')}</div></div>`;
+}
+
+// 標稱最大粒徑：允許有 5% 殘留的最小篩號（累積通過率 ≥ 95% 的最小篩孔尺寸）
+// 篩分析資料為大→小排列，找到第一個（最大的）累積通過率≥95%的篩，
+// 然後取其下一個篩（更小）確認仍滿足條件，取符合條件中最小的篩孔。
+function getNominalMaxSize(id){
+  const cp=(window._cpCache&&window._cpCache[id])||[];
+  // GRAVEL_SIEVES is large→small; find the smallest sieve (largest index) where cp≥95
+  let resultLabel='—';
+  for(let i=0;i<GRAVEL_SIEVES.length;i++){
+    if(cp[i]!=null&&cp[i]>=95){
+      resultLabel=GRAVEL_SIEVES[i].label+' mm';
+    }
+  }
+  return resultLabel;
+}
+
+function updateGravelStats(){
+  const el=document.getElementById('stats-gravel');
+  if(!el) return;
+  el.innerHTML=`
+    <div class="stat-chip"><div class="label" style="color:#3fb950">細石 標稱最大粒徑 Dmax</div><div class="value" style="color:#3fb950;font-size:13px">${getNominalMaxSize('fg')}</div></div>
+    <div class="stat-chip"><div class="label" style="color:#e3b341">粗石 標稱最大粒徑 Dmax</div><div class="value" style="color:#e3b341;font-size:13px">${getNominalMaxSize('cg')}</div></div>`;
+}
+
+// ═══════════════════════════════════════
+//  MAP PASSING TO ALL_MM_ASC
+// ═══════════════════════════════════════
+function mapToAllSieves(id, sieves){
+  // Use cached cumulative passing (computed from retained weights)
+  const cp=(window._cpCache&&window._cpCache[id])||[];
+  const vals=sieves.map((_,i)=>cp[i]!=null?cp[i]:0);
+  // sieves are large→small; ALL_MM_ASC is small→large
+  return ALL_MM_ASC.map(mm=>{
+    const idx=sieves.findIndex(s=>Math.abs(s.mm-mm)<0.01);
+    if(idx>=0) return vals[idx]??0;
+    const minMm=sieves[sieves.length-1].mm;
+    const maxMm=sieves[0].mm;
+    if(mm<minMm) return 0;
+    if(mm>maxMm) return 100;
+    // interpolate — sieves in desc order, so find bracket
+    for(let i=0;i<sieves.length-1;i++){
+      const hi=sieves[i],lo=sieves[i+1];
+      if(mm<=hi.mm&&mm>=lo.mm){
+        const t=(mm-lo.mm)/(hi.mm-lo.mm);
+        const vHi=vals[i]??100,vLo=vals[i+1]??0;
+        return vLo+t*(vHi-vLo);
+      }
+    }
+    return 0;
+  });
+}
+
+// ═══════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════
+function switchTab(idx){
+  document.querySelectorAll('.page').forEach((p,i)=>p.classList.toggle('active',i===idx));
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  if(idx===1) drawIdealChart();
+  if(idx===3) buildReport();
+}
+
+// ═══════════════════════════════════════
+//  N VALUE
+// ═══════════════════════════════════════
+
+// Preset n values by concrete type
+const CONC_N_PRESET = {
+  '抗彎混凝土':         0.45,
+  '結構混凝土':         0.42,
+  '泵送混凝土':         0.40,
+  '高流動混凝土(HFC)':  0.35,
+  '自充填混凝土(SCC)':  0.32,
+};
+
+function onConcTypeChange(val){
+  const n = CONC_N_PRESET[val] ?? currentN;
+  currentN = n;
+  document.getElementById('n-slider').value = n;
+  document.getElementById('n-display').textContent = n.toFixed(2);
+  drawIdealChart();
+}
+
+function selectN(n,el){
+  currentN=n;
+  document.getElementById('n-slider').value=n;
+  document.getElementById('n-display').textContent=n.toFixed(2);
+  document.querySelectorAll('.n-card').forEach(c=>c.classList.remove('selected'));
+  el.classList.add('selected');
+  drawIdealChart();
+}
+function onNSlider(val){
+  currentN=parseFloat(val);
+  document.getElementById('n-display').textContent=parseFloat(val).toFixed(2);
+  document.querySelectorAll('.n-card').forEach(c=>c.classList.remove('selected'));
+  drawIdealChart();
+}
+
+// ── 同步粗石標稱最大粒徑 → xmax-val（hidden）及顯示文字 ──
+function syncDmaxFromCg(){
+  const cp=(window._cpCache&&window._cpCache['cg'])||[];
+  // Find smallest sieve with cumulative passing ≥ 95% (= nominal max size)
+  let resultMm = null;
+  for(let i=0;i<GRAVEL_SIEVES.length;i++){
+    if(cp[i]!=null && cp[i]>=95){
+      resultMm = GRAVEL_SIEVES[i].mm;
+    }
+  }
+  const hidden  = document.getElementById('xmax-val');
+  const display = document.getElementById('xmax-text');
+  if(resultMm !== null){
+    hidden.value = resultMm;
+    display.textContent = (resultMm>=10 ? resultMm.toFixed(1) : resultMm.toFixed(2)) + ' mm';
+  } else {
+    // fallback: use largest gravel sieve if no data
+    hidden.value = GRAVEL_SIEVES[0].mm;
+    display.textContent = '— mm';
+  }
+  drawIdealChart();
+}
+
+// ═══════════════════════════════════════
+//  FULLER CURVE
+// ═══════════════════════════════════════
+function fullerY(x,n,xmax,x0){
+  if(x<=x0) return 0;
+  if(x>=xmax) return 100;
+  const Tn=100/Math.pow(xmax-x0,n);
+  return Math.min(100,Tn*Math.pow(x-x0,n));
+}
+function getIdealCurve(){
+  const xmax=parseFloat(document.getElementById('xmax-val').value);
+  const x0  =parseFloat(document.getElementById('x0-val').value);
+  return ALL_MM_ASC.map(x=>fullerY(x,currentN,xmax,x0));
+}
+
+// ═══════════════════════════════════════
+//  DRAW IDEAL CHART
+// ═══════════════════════════════════════
+function drawIdealChart(){
+  const xmax=parseFloat(document.getElementById('xmax-val').value);
+  const x0  =parseFloat(document.getElementById('x0-val').value);
+  const n=currentN;
+  const Tn=(100/Math.pow(xmax-x0,n)).toFixed(4);
+  document.getElementById('ideal-formula').innerHTML=
+    `<strong>YTi = ${Tn} × (Di − ${x0})<sup>${n}</sup></strong><br>D₀=${x0} mm　Dmax=${xmax} mm　n=${n}`;
+
+  const ds=[
+    {label:`理想曲線 n=${n}`,data:ALL_MM_ASC.map(x=>fullerY(x,n,xmax,x0)),borderColor:'#58a6ff',borderWidth:2.5,tension:.4,pointRadius:3,fill:false},
+    {label:'n=0.3',data:ALL_MM_ASC.map(x=>fullerY(x,.3,xmax,x0)),borderColor:'rgba(88,166,255,.25)',borderDash:[4,4],borderWidth:1.5,tension:.4,pointRadius:0,fill:false},
+    {label:'n=0.4',data:ALL_MM_ASC.map(x=>fullerY(x,.4,xmax,x0)),borderColor:'rgba(63,185,80,.25)',borderDash:[4,4],borderWidth:1.5,tension:.4,pointRadius:0,fill:false},
+    {label:'n=0.5',data:ALL_MM_ASC.map(x=>fullerY(x,.5,xmax,x0)),borderColor:'rgba(227,179,65,.25)',borderDash:[4,4],borderWidth:1.5,tension:.4,pointRadius:0,fill:false},
+  ];
+  if(calcResult){
+    ds.push({label:'混合級配曲線',data:calcResult.mixedCurve,borderColor:'#f78166',borderWidth:2.5,tension:.4,pointRadius:3,pointBackgroundColor:'#f78166',fill:false,borderDash:[7,3]});
+  }
+  renderLine('ideal-chart',ds);
+}
+
+// ═══════════════════════════════════════
+//  CHART HELPER
+// ═══════════════════════════════════════
+function renderLine(id,datasets){
+  if(charts[id]) charts[id].destroy();
+  const ctx=document.getElementById(id).getContext('2d');
+  charts[id]=new Chart(ctx,{
+    type:'line',
+    data:{labels:ALL_LABELS,datasets},
+    options:{
+      responsive:true,maintainAspectRatio:true,aspectRatio:4/3,
+      animation:{duration:450},
+      plugins:{
+        legend:{labels:{color:'#8b949e',font:{size:11},boxWidth:18}},
+        tooltip:{backgroundColor:'#21262d',borderColor:'#30363d',borderWidth:1,
+          titleColor:'#e6edf3',bodyColor:'#c9d1d9',
+          callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(1)}%`}}
+      },
+      scales:{
+        x:{grid:{color:'rgba(48,54,61,.5)'},ticks:{color:'#8b949e',font:{size:10},maxRotation:45},
+           title:{display:true,text:'篩孔尺寸 (mm)',color:'#8b949e',font:{size:11}}},
+        y:{grid:{color:'rgba(48,54,61,.5)'},ticks:{color:'#8b949e',font:{size:10}},
+           title:{display:true,text:'累積通過率 (%)',color:'#8b949e',font:{size:11}},min:0,max:100}
+      }
+    }
+  });
+}
+
+// ── 純 Canvas 2D 手繪折線圖 → dataURL（完全同步，不依賴 Chart.js）──
+function renderLineToDataURL(series, W, H, cb){
+  // series = [{label, data:number[], color, dash:[]}]
+  // data values correspond to ALL_LABELS (x-axis), y range 0-100
+
+  const DPR = 2;
+  const cv  = document.createElement('canvas');
+  cv.width  = W * DPR;
+  cv.height = H * DPR;
+  const c   = cv.getContext('2d');
+  c.scale(DPR, DPR);
+
+  // Layout
+  const PAD = { top:36, right:24, bottom:52, left:52 };
+  const PW  = W - PAD.left - PAD.right;
+  const PH  = H - PAD.top  - PAD.bottom;
+  const N   = ALL_LABELS.length;
+
+  // White background
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, W, H);
+
+  // Grid & axes
+  c.strokeStyle = 'rgba(0,0,0,.1)';
+  c.lineWidth   = 0.8;
+  const yTicks  = [0,10,20,30,40,50,60,70,80,90,100];
+  yTicks.forEach(v=>{
+    const y = PAD.top + PH - v/100*PH;
+    c.beginPath(); c.moveTo(PAD.left, y); c.lineTo(PAD.left+PW, y); c.stroke();
+    c.fillStyle = '#555'; c.font = `${10*DPR/DPR}px sans-serif`;
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.fillText(v, PAD.left-6, y);
+  });
+
+  // X ticks
+  c.textAlign = 'center'; c.textBaseline = 'top';
+  ALL_LABELS.forEach((lbl,i)=>{
+    const x = PAD.left + i/(N-1)*PW;
+    c.strokeStyle='rgba(0,0,0,.08)'; c.lineWidth=0.8;
+    c.beginPath(); c.moveTo(x,PAD.top); c.lineTo(x,PAD.top+PH); c.stroke();
+    c.fillStyle='#555'; c.font=`9px sans-serif`;
+    c.fillText(lbl, x, PAD.top+PH+5);
+  });
+
+  // Axis border
+  c.strokeStyle='#999'; c.lineWidth=1;
+  c.strokeRect(PAD.left, PAD.top, PW, PH);
+
+  // Axis titles
+  c.fillStyle='#333'; c.font='11px sans-serif';
+  c.textAlign='center'; c.textBaseline='bottom';
+  c.fillText('篩孔尺寸 (mm)', PAD.left+PW/2, H-2);
+  c.save();
+  c.translate(14, PAD.top+PH/2);
+  c.rotate(-Math.PI/2);
+  c.textBaseline='top'; c.textAlign='center';
+  c.fillText('累積通過率 (%)', 0, 0);
+  c.restore();
+
+  // Series lines
+  series.forEach(s=>{
+    if(!s.data || !s.data.length) return;
+    c.save();
+    c.strokeStyle = s.color;
+    c.lineWidth   = s.width||1.5;
+    if(s.dash) c.setLineDash(s.dash);
+    c.beginPath();
+    s.data.forEach((v,i)=>{
+      const x = PAD.left + i/(N-1)*PW;
+      const y = PAD.top  + PH - Math.max(0,Math.min(100,v))/100*PH;
+      i===0 ? c.moveTo(x,y) : c.lineTo(x,y);
+    });
+    c.stroke();
+    // Dots for main series
+    if(s.dot){
+      c.fillStyle = s.color;
+      s.data.forEach((v,i)=>{
+        const x=PAD.left+i/(N-1)*PW;
+        const y=PAD.top+PH-Math.max(0,Math.min(100,v))/100*PH;
+        c.beginPath(); c.arc(x,y,3,0,Math.PI*2); c.fill();
+      });
+    }
+    c.restore();
+  });
+
+  // Legend (top left)
+  const legLineW = 22;
+  const legTextX = PAD.left + legLineW + 6;
+  let legY = PAD.top + 8;
+  c.textAlign = 'left'; c.textBaseline = 'middle';
+  series.forEach(s=>{
+    c.save();
+    c.strokeStyle = s.color; c.lineWidth = s.width||1.5;
+    if(s.dash) c.setLineDash(s.dash);
+    c.beginPath(); c.moveTo(PAD.left, legY); c.lineTo(PAD.left + legLineW, legY); c.stroke();
+    c.restore();
+    c.fillStyle='#333'; c.font='10px sans-serif';
+    c.fillText(s.label, legTextX, legY);
+    legY += 16;
+  });
+
+  cb(cv.toDataURL('image/png'));
+}
+
+// ── 純 Canvas 2D 手繪長條圖 → dataURL ──
+function renderBarToDataURL(labels, values, colors, W, H, yTitle, cb){
+  const DPR=2;
+  const cv=document.createElement('canvas');
+  cv.width=W*DPR; cv.height=H*DPR;
+  const c=cv.getContext('2d'); c.scale(DPR,DPR);
+  const PAD={top:24,right:20,bottom:60,left:52};
+  const PW=W-PAD.left-PAD.right, PH=H-PAD.top-PAD.bottom;
+  const maxV=Math.max(...values)*1.15||1;
+
+  c.fillStyle='#fff'; c.fillRect(0,0,W,H);
+
+  // Grid
+  [0,.25,.5,.75,1].forEach(t=>{
+    const y=PAD.top+PH-t*PH;
+    c.strokeStyle='rgba(0,0,0,.1)'; c.lineWidth=0.8;
+    c.beginPath(); c.moveTo(PAD.left,y); c.lineTo(PAD.left+PW,y); c.stroke();
+    c.fillStyle='#555'; c.font='9px sans-serif';
+    c.textAlign='right'; c.textBaseline='middle';
+    c.fillText((t*maxV).toFixed(2), PAD.left-4, y);
+  });
+
+  // Bars
+  const bw=Math.min(60, PW/labels.length*0.6);
+  const gap=PW/labels.length;
+  labels.forEach((lbl,i)=>{
+    const bh=values[i]/maxV*PH;
+    const bx=PAD.left+gap*i+(gap-bw)/2;
+    const by=PAD.top+PH-bh;
+    c.fillStyle=colors[i]||'#2563eb';
+    // rounded top
+    const r=4;
+    c.beginPath();
+    c.moveTo(bx+r,by); c.lineTo(bx+bw-r,by);
+    c.quadraticCurveTo(bx+bw,by,bx+bw,by+r);
+    c.lineTo(bx+bw,by+bh); c.lineTo(bx,by+bh);
+    c.lineTo(bx,by+r); c.quadraticCurveTo(bx,by,bx+r,by);
+    c.closePath(); c.fill();
+    // Value label
+    c.fillStyle='#333'; c.font='10px sans-serif';
+    c.textAlign='center'; c.textBaseline='bottom';
+    c.fillText(values[i].toFixed(2), bx+bw/2, by-2);
+    // X label (wrap if needed)
+    c.textBaseline='top';
+    const words=lbl.split('+');
+    words.forEach((w,wi)=>c.fillText(w.trim(), bx+bw/2, PAD.top+PH+6+wi*13));
+  });
+
+  // Y title
+  c.save(); c.fillStyle='#333'; c.font='11px sans-serif';
+  c.translate(14,PAD.top+PH/2); c.rotate(-Math.PI/2);
+  c.textAlign='center'; c.textBaseline='top'; c.fillText(yTitle,0,0);
+  c.restore();
+
+  cb(cv.toDataURL('image/png'));
+}
+// ═══════════════════════════════════════
+function runCalculation(){
+  const step=parseFloat(document.getElementById('step-size').value);
+  const YT=getIdealCurve();
+  const M=ALL_MM_ASC.length;
+
+  const aggs={
+    fs:mapToAllSieves('fs',SAND_SIEVES),
+    cs:mapToAllSieves('cs',SAND_SIEVES),
+    fg:mapToAllSieves('fg',GRAVEL_SIEVES),
+    cg:mapToAllSieves('cg',GRAVEL_SIEVES),
+  };
+
+  const sEl=document.getElementById('calc-status');
+  sEl.style.display='flex'; sEl.className='alert alert-info'; sEl.textContent='⏳ 計算中，請稍候…';
+
+  setTimeout(()=>{
+    let bestS=Infinity,bestK=[.25,.25,.25,.25],bestY=[];
+    function calcS(K){
+      const Y=ALL_MM_ASC.map((_,i)=>K[0]*aggs.fs[i]+K[1]*aggs.cs[i]+K[2]*aggs.fg[i]+K[3]*aggs.cg[i]);
+      return{S:Math.sqrt(Y.reduce((a,y,i)=>a+Math.pow(YT[i]-y,2),0)/(M-1)),Y};
+    }
+    const steps=[];
+    for(let v=0;v<=1+1e-9;v+=step) steps.push(Math.round(v*10000)/10000);
+
+    for(const k1 of steps){
+      for(const k2 of steps){
+        if(k1+k2>1.0001) continue;
+        for(const k3 of steps){
+          const k4=Math.round((1-k1-k2-k3)*10000)/10000;
+          if(k4<-0.0001||k4>1.0001) continue;
+          const K=[k1,k2,k3,Math.max(0,Math.min(1,k4))];
+          const{S,Y}=calcS(K);
+          if(S<bestS){bestS=S;bestK=K.slice();bestY=Y.slice();}
+        }
+      }
+    }
+
+    // Combo comparisons
+    const comboDefs=[
+      {label:'細砂+粗石',    dim:1, fix:k=>[k,0,0,1-k]},
+      {label:'粗砂+粗石',    dim:1, fix:k=>[0,k,0,1-k]},
+      {label:'細砂+粗砂+粗石',dim:2, fix:(k1,k2)=>[k1,k2,0,1-k1-k2]},
+      {label:'粗砂+細石+粗石',dim:2, fix:(k1,k2)=>[0,k1,k2,1-k1-k2]},
+      {label:'四種全用',      dim:0, S:bestS, K:bestK},
+    ];
+    comboDefs.slice(0,4).forEach(c=>{
+      let bS=Infinity,bK=[0,0,0,0];
+      if(c.dim===1){
+        steps.forEach(k=>{const K=c.fix(k);if(K.some(v=>v<-.001||v>1.001))return;const{S}=calcS(K);if(S<bS){bS=S;bK=K;}});
+      } else {
+        steps.forEach(k1=>steps.forEach(k2=>{const K=c.fix(k1,k2);if(K.some(v=>v<-.001||v>1.001))return;const{S}=calcS(K);if(S<bS){bS=S;bK=K;}}));
+      }
+      c.S=bS; c.K=bK;
+    });
+
+    calcResult={bestK,bestS,mixedCurve:bestY,YT,combos:comboDefs,aggs};
+    renderResults(calcResult);
+    drawIdealChart();
+
+    sEl.className='alert alert-ok';
+    const K=bestK;
+    sEl.textContent=`✅ 完成！S = ${bestS.toFixed(2)}%　細砂 ${(K[0]*100).toFixed(1)}%，粗砂 ${(K[1]*100).toFixed(1)}%，細石 ${(K[2]*100).toFixed(1)}%，粗石 ${(K[3]*100).toFixed(1)}%`;
+  },60);
+}
+
+// ═══════════════════════════════════════
+//  RENDER RESULTS
+// ═══════════════════════════════════════
+function getNames(){
+  return['細砂','粗砂','細石','粗石'];
+}
+
+function renderResults(r){
+  document.getElementById('result-area').style.display='block';
+  const K=r.bestK;
+  const names=getNames();
+  const colors=['#58a6ff','#d2a8ff','#3fb950','#e3b341'];
+
+  // Stats
+  const SA = K[0] + K[1]; // 砂率 S/A = 細砂 + 粗砂
+  document.getElementById('result-stats').innerHTML=`
+    <div class="stat-chip"><div class="label">最小偏差 S</div><div class="value">${r.bestS.toFixed(2)}<span class="unit">%</span></div></div>
+    <div class="stat-chip"><div class="label" style="color:#f0c54c">砂率 S/A</div><div class="value" style="color:#f0c54c">${(SA*100).toFixed(1)}<span class="unit">%</span></div></div>
+    ${K.map((k,i)=>`<div class="stat-chip"><div class="label">${names[i]}</div><div class="value" style="color:${colors[i]}">${(k*100).toFixed(1)}<span class="unit">%</span></div></div>`).join('')}`;
+
+  // Ratio table
+  document.getElementById('ratio-table').innerHTML=`
+    <thead><tr><th>粒料</th><th>比例 Kⱼ</th><th>百分比</th><th>評估</th></tr></thead>
+    <tbody>${K.map((k,i)=>`<tr>
+      <td><span style="color:${colors[i]};font-weight:600">${names[i]}</span></td>
+      <td class="mono">${k.toFixed(4)}</td>
+      <td class="mono">${(k*100).toFixed(1)}%</td>
+      <td style="color:${k>0.04?'var(--accent2)':'var(--text2)'}">${k>0.04?'✔ 有效':'— 微量'}</td>
+    </tr>`).join('')}</tbody>`;
+
+  document.getElementById('ratio-bars').innerHTML=K.map((k,i)=>`
+    <div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px;font-size:11px">
+        <span style="color:${colors[i]}">${names[i]}</span>
+        <span style="font-family:JetBrains Mono;color:var(--text2)">${(k*100).toFixed(1)}%</span>
+      </div>
+      <div class="prog-bar-wrap"><div class="prog-bar" style="width:${k*100}%;background:${colors[i]}"></div></div>
+    </div>`).join('');
+
+  // Sieve table
+  document.getElementById('sieve-result-table').innerHTML=`
+    <thead><tr><th>篩號(mm)</th><th>ASTM</th><th>理想 YTᵢ(%)</th><th>混合 Yᵢ(%)</th><th>偏差(%)</th></tr></thead>
+    <tbody>${ALL_MM_ASC.map((mm,i)=>{
+      const d=r.mixedCurve[i]-r.YT[i];
+      const col=Math.abs(d)<3?'var(--accent2)':Math.abs(d)<6?'var(--gold)':'var(--accent3)';
+      return `<tr>
+        <td class="mono">${ALL_LABELS[i]}</td>
+        <td class="astm-label">${getASTMLabel(mm)}</td>
+        <td class="mono">${r.YT[i].toFixed(2)}</td>
+        <td class="mono">${r.mixedCurve[i].toFixed(2)}</td>
+        <td class="mono" style="color:${col}">${d>=0?'+':''}${d.toFixed(2)}</td>
+      </tr>`;}).join('')}</tbody>`;
+
+  // Result chart
+  const aggs=r.aggs;
+  renderLine('result-chart',[
+    {label:'理想曲線',data:r.YT,borderColor:'#58a6ff',borderWidth:2.5,tension:.4,pointRadius:3,fill:false},
+    {label:'混合級配',data:r.mixedCurve,borderColor:'#f78166',borderWidth:2.5,tension:.4,pointRadius:3,fill:false,borderDash:[7,3]},
+    {label:names[0],data:aggs.fs,borderColor:'rgba(88,166,255,.35)',borderWidth:1,tension:.3,pointRadius:2,fill:false,borderDash:[3,4]},
+    {label:names[1],data:aggs.cs,borderColor:'rgba(210,168,255,.35)',borderWidth:1,tension:.3,pointRadius:2,fill:false,borderDash:[3,4]},
+    {label:names[2],data:aggs.fg,borderColor:'rgba(63,185,80,.35)',borderWidth:1,tension:.3,pointRadius:2,fill:false,borderDash:[3,4]},
+    {label:names[3],data:aggs.cg,borderColor:'rgba(227,179,65,.35)',borderWidth:1,tension:.3,pointRadius:2,fill:false,borderDash:[3,4]},
+  ]);
+
+  // S bar chart
+  if(charts['s-chart']) charts['s-chart'].destroy();
+  const combos=r.combos;
+  const sVals=combos.map(c=>+(c.S.toFixed(2)));
+  const minS=Math.min(...sVals);
+  charts['s-chart']=new Chart(document.getElementById('s-chart').getContext('2d'),{
+    type:'bar',
+    data:{labels:combos.map(c=>c.label),datasets:[{
+      data:sVals,
+      backgroundColor:sVals.map((v,i)=>i===combos.length-1?'#3fb950':v===minS?'#58a6ff':'#30363d'),
+      borderRadius:5,borderWidth:0
+    }]},
+    options:{responsive:true,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`S = ${c.parsed.y.toFixed(2)}%`}}},
+      scales:{
+        x:{grid:{color:'rgba(48,54,61,.4)'},ticks:{color:'#8b949e',font:{size:11}}},
+        y:{grid:{color:'rgba(48,54,61,.4)'},ticks:{color:'#8b949e',font:{size:11}},
+           title:{display:true,text:'S 值 (%)',color:'#8b949e'},beginAtZero:true}
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════
+//  REPORT
+// ═══════════════════════════════════════
+function buildReport(){
+  const names  = getNames();
+  const colors = ['#58a6ff','#d2a8ff','#3fb950','#e3b341'];
+  const cp     = window._cpCache || {};
+
+  // ── 表頭基本資料 ──
+  document.getElementById('rpt-meta').innerHTML=`
+    <div class="info-item"><div class="i-label">專案名稱</div><div class="i-val">${document.getElementById('rpt-project').value||'—'}</div></div>
+    <div class="info-item"><div class="i-label">設計者</div><div class="i-val">${document.getElementById('rpt-designer').value||'—'}</div></div>
+    <div class="info-item"><div class="i-label">日期</div><div class="i-val">${document.getElementById('rpt-date').value||'—'}</div></div>
+    <div class="info-item"><div class="i-label">標準</div><div class="i-val">ASTM C136</div></div>`;
+
+  // ── 一、篩分析數據（留篩重 + 過篩% + 累積過篩%）──
+  function buildSieveReportTable(sieves, ids, idNames){
+    const retained = ids.map(id=>
+      sieves.map((_,i)=>{ const v=parseFloat(document.getElementById(`${id}-r${i}`)?.value); return isNaN(v)||v<0?0:v; })
+    );
+    // Compute individual passing% and cumulative passing% for each id
+    const indivPct = ids.map((_,ii)=>{
+      const total = retained[ii].reduce((a,b)=>a+b,0);
+      return sieves.map((_,i)=>{
+        if(total===0) return null;
+        return retained[ii][i]/total*100;
+      });
+    });
+    const cumPct = ids.map((_,ii)=>{
+      return cp[ids[ii]] ? cp[ids[ii]] : [];
+    });
+
+    const colSpan = ids.length;
+    const hdr1 = ids.map((id,ii)=>`<th colspan="3" style="color:${colors[ii==='fs'||id==='fs'?0:id==='cs'?1:id==='cg'?3:2]};border-left:1px solid var(--border)">${idNames[ii]}</th>`).join('');
+    const hdr2 = ids.map(()=>`<th style="border-left:1px solid var(--border)">留篩重(g)</th><th>過篩率(%)</th><th>累積過篩(%)</th>`).join('');
+
+    const rows = sieves.map((s,i)=>{
+      const cells = ids.map((_,ii)=>{
+        const r   = retained[ii][i].toFixed(0);
+        const ip  = indivPct[ii][i]!=null ? indivPct[ii][i].toFixed(1) : '—';
+        const cup = cumPct[ii][i]!=null   ? cumPct[ii][i].toFixed(1)   : '—';
+        return `<td style="border-left:1px solid var(--border)" class="mono">${r}</td><td class="mono">${ip}</td><td class="mono">${cup}</td>`;
+      }).join('');
+      return `<tr><td class="sieve-label">${s.label}</td><td class="astm-label">${s.astm}</td>${cells}</tr>`;
+    }).join('');
+
+    return `<table class="result-table" style="font-size:11px">
+      <thead>
+        <tr><th rowspan="2">篩號(mm)</th><th rowspan="2">ASTM</th>${hdr1}</tr>
+        <tr>${hdr2}</tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+
+  document.getElementById('rpt-sand-table').outerHTML =
+    `<div id="rpt-sand-table">${buildSieveReportTable(SAND_SIEVES,['fs','cs'],[names[0],names[1]])}</div>`;
+  document.getElementById('rpt-gravel-table').outerHTML =
+    `<div id="rpt-gravel-table">${buildSieveReportTable(GRAVEL_SIEVES,['fg','cg'],[names[2],names[3]])}</div>`;
+
+  // ── 二、理想級配曲線參數 ──
+  const x0v  = document.getElementById('x0-val').value;
+  const xmv  = document.getElementById('xmax-val').value;
+  const Tn   = (100/Math.pow(parseFloat(xmv)-parseFloat(x0v),currentN)).toFixed(4);
+  const step = document.getElementById('step-size').value;
+  document.getElementById('rpt-ideal-params').querySelector('.section-body').innerHTML=`
+    <table class="result-table" style="font-size:12px">
+      <tr><th>參數</th><th>值</th></tr>
+      <tr><td>D₀(粒料粒徑下限)</td><td class="mono">${x0v} mm</td></tr>
+      <tr><td>Dmax(標稱最大粒徑)</td><td class="mono">${xmv} mm</td></tr>
+      <tr><td>n 值</td><td class="mono">${currentN}</td></tr>
+      <tr><td>混凝土類型</td><td>${document.getElementById('conc-type').value}</td></tr>
+      <tr><td>搜尋步長</td><td class="mono">${(parseFloat(step)*100).toFixed(1)}%</td></tr>
+      <tr><td>Fuller 曲線方程式</td><td class="mono">YTi = ${Tn} × (Di − ${x0v})<sup>${currentN}</sup></td></tr>
+    </table>`;
+
+  // ── 轉 canvas → img 輔助 ──
+  function canvasToImg(canvasId, imgId, phId){
+    const canvas = document.getElementById(canvasId);
+    const imgEl  = document.getElementById(imgId);
+    const phEl   = document.getElementById(phId);
+    if(!imgEl || !phEl) return;
+    if(canvas && charts[canvasId]){
+      try{
+        const off = document.createElement('canvas');
+        off.width  = canvas.width;
+        off.height = canvas.height;
+        const offCtx = off.getContext('2d');
+        offCtx.fillStyle='#ffffff';
+        offCtx.fillRect(0,0,off.width,off.height);
+        offCtx.drawImage(canvas,0,0);
+        imgEl.src = off.toDataURL('image/png');
+        imgEl.style.display='block';
+        phEl.style.display='none';
+      } catch(e){ imgEl.style.display='none'; phEl.style.display='block'; }
+    } else {
+      imgEl.style.display='none'; phEl.style.display='block';
+    }
+  }
+
+  // ── 理想級配曲線圖（手繪，完全同步）──
+  (()=>{
+    const xmax=parseFloat(document.getElementById('xmax-val').value);
+    const x0  =parseFloat(document.getElementById('x0-val').value);
+    const n   =currentN;
+    const series=[
+      {label:`理想曲線 n=${n}`, data:ALL_MM_ASC.map(x=>fullerY(x,n,xmax,x0)),  color:'#1d4ed8', width:2.5, dot:true},
+      {label:'n=0.3',           data:ALL_MM_ASC.map(x=>fullerY(x,.3,xmax,x0)), color:'rgba(29,78,216,.3)', width:1.2, dash:[5,4]},
+      {label:'n=0.4',           data:ALL_MM_ASC.map(x=>fullerY(x,.4,xmax,x0)), color:'rgba(22,163,74,.3)',  width:1.2, dash:[5,4]},
+      {label:'n=0.5',           data:ALL_MM_ASC.map(x=>fullerY(x,.5,xmax,x0)), color:'rgba(180,120,0,.3)',  width:1.2, dash:[5,4]},
+    ];
+    if(calcResult) series.push(
+      {label:'混合級配', data:calcResult.mixedCurve, color:'#dc2626', width:2.5, dash:[8,4], dot:true}
+    );
+    renderLineToDataURL(series, 660, 440, url=>{
+      const img=document.getElementById('rpt-ideal-img');
+      const ph =document.getElementById('rpt-ideal-ph');
+      if(img){ img.src=url; img.style.display='block'; }
+      if(ph)  ph.style.display='none';
+    });
+  })();
+
+  if(!calcResult){
+    document.getElementById('rpt-result-stats').innerHTML='<p style="color:var(--text2);font-size:12px">尚未執行計算</p>';
+    document.getElementById('rpt-ratio-table').innerHTML='<tbody><tr><td colspan="5" style="color:var(--text2);text-align:center;padding:16px">尚未執行計算</td></tr></tbody>';
+    document.getElementById('rpt-sieve-table').innerHTML='';
+    document.getElementById('rpt-conclusion-body').innerHTML='<p style="color:var(--text2)">請先至計算分析頁執行計算。</p>';
+    return;
+  }
+
+  const K = calcResult.bestK;
+  const S = calcResult.bestS;
+
+  // ── 三、儀盤表 ──
+  const SA = K[0] + K[1]; // 砂率 S/A = 細砂 + 粗砂
+  document.getElementById('rpt-result-stats').innerHTML=`
+    <div class="stat-chip"><div class="label">平均平方偏差 S</div><div class="value">${S.toFixed(2)}<span class="unit">%</span></div></div>
+    <div class="stat-chip"><div class="label" style="color:#f0c54c">砂率 S/A</div><div class="value" style="color:#f0c54c">${(SA*100).toFixed(1)}<span class="unit">%</span></div></div>
+    ${K.map((k,i)=>`<div class="stat-chip"><div class="label">${names[i]}</div><div class="value" style="color:${colors[i]}">${(k*100).toFixed(1)}<span class="unit">%</span></div></div>`).join('')}`;
+
+  // ── 最佳混合比例表：用 canvas 繪製成白底 PNG，確保列印有彩色進度條 ──
+  // roundRect polyfill for older mobile browsers
+  if(!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){
+      r=Math.min(r,w/2,h/2);
+      this.beginPath();
+      this.moveTo(x+r,y);
+      this.lineTo(x+w-r,y);
+      this.quadraticCurveTo(x+w,y,x+w,y+r);
+      this.lineTo(x+w,y+h-r);
+      this.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+      this.lineTo(x+r,y+h);
+      this.quadraticCurveTo(x,y+h,x,y+h-r);
+      this.lineTo(x,y+r);
+      this.quadraticCurveTo(x,y,x+r,y);
+      this.closePath();
+    };
+  }
+  (function drawRatioTable(){
+    const DPR   = 2;           // retina
+    const W     = 700;
+    const ROW_H = 52;
+    const HDR_H = 38;
+    const PAD_L = 20;
+    const TOTAL_H = HDR_H + K.length * ROW_H + 44; // header + rows + total row
+
+    const cv  = document.createElement('canvas');
+    cv.width  = W  * DPR;
+    cv.height = TOTAL_H * DPR;
+    const c   = cv.getContext('2d');
+    c.scale(DPR, DPR);
+
+    // Background
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, W, TOTAL_H);
+
+    // Column x positions
+    const cols = { name:PAD_L, kj:160, pct:270, bar:370, note:580 };
+
+    // Header row
+    c.fillStyle = '#eef3fa';
+    c.fillRect(0, 0, W, HDR_H);
+    c.strokeStyle = '#c8d6e8';
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, HDR_H); c.lineTo(W, HDR_H); c.stroke();
+
+    c.fillStyle  = '#3a5a8c';
+    c.font       = `600 12px "Noto Sans TC", sans-serif`;
+    c.textBaseline = 'middle';
+    const hdrY = HDR_H / 2;
+    c.fillText('粒料',     cols.name, hdrY);
+    c.fillText('比例 Kⱼ', cols.kj,   hdrY);
+    c.fillText('百分比',   cols.pct,  hdrY);
+    c.fillText('混合比例',  cols.bar,  hdrY);
+    c.fillText('說明',     cols.note, hdrY);
+
+    // Data rows
+    K.forEach((k, i)=>{
+      const y = HDR_H + i * ROW_H;
+      // Alternating row bg
+      c.fillStyle = i % 2 === 0 ? '#ffffff' : '#f7f9fc';
+      c.fillRect(0, y, W, ROW_H);
+      // Row bottom border
+      c.strokeStyle = '#dde4ef';
+      c.lineWidth = 0.8;
+      c.beginPath(); c.moveTo(PAD_L, y+ROW_H); c.lineTo(W-PAD_L, y+ROW_H); c.stroke();
+
+      const midY = y + ROW_H / 2;
+      // Name (coloured)
+      c.fillStyle = colors[i];
+      c.font = `700 13px "Noto Sans TC", sans-serif`;
+      c.fillText(names[i], cols.name, midY);
+      // Kj
+      c.fillStyle = '#333';
+      c.font = `400 12px "JetBrains Mono", monospace`;
+      c.fillText(k.toFixed(4), cols.kj, midY);
+      // Percent
+      c.fillText((k*100).toFixed(1)+'%', cols.pct, midY);
+      // Progress bar
+      const BAR_W = 170, BAR_H = 10, BAR_X = cols.bar, BAR_Y = midY - BAR_H/2;
+      const RADIUS = BAR_H/2;
+      // Track
+      c.fillStyle = '#e8ecf2';
+      c.beginPath();
+      c.roundRect(BAR_X, BAR_Y, BAR_W, BAR_H, RADIUS);
+      c.fill();
+      // Fill
+      const fillW = Math.max(BAR_H, k * BAR_W); // min width so circle visible
+      c.fillStyle = colors[i];
+      c.beginPath();
+      c.roundRect(BAR_X, BAR_Y, fillW, BAR_H, RADIUS);
+      c.fill();
+      // Note
+      c.fillStyle = k > 0.04 ? '#2a7a40' : '#888';
+      c.font = `400 12px "Noto Sans TC", sans-serif`;
+      c.fillText(k > 0.04 ? '✔ 有效使用' : '— 微量', cols.note, midY);
+    });
+
+    // Total row
+    const totY = HDR_H + K.length * ROW_H;
+    c.fillStyle = '#f0f4fb';
+    c.fillRect(0, totY, W, 44);
+    c.strokeStyle = '#b0bdd4';
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, totY); c.lineTo(W, totY); c.stroke();
+    const totMidY = totY + 22;
+    c.fillStyle = '#222';
+    c.font = `700 12px "Noto Sans TC", sans-serif`;
+    c.fillText('合計', cols.name, totMidY);
+    c.font = `700 12px "JetBrains Mono", monospace`;
+    c.fillText(K.reduce((a,b)=>a+b,0).toFixed(3), cols.pct, totMidY);
+
+    // Outer border
+    c.strokeStyle = '#c8d6e8';
+    c.lineWidth = 1;
+    c.strokeRect(0.5, 0.5, W-1, TOTAL_H-1);
+
+    // Insert into report
+    const imgEl = document.getElementById('rpt-ratio-img');
+    if(imgEl){
+      imgEl.src = cv.toDataURL('image/png');
+      imgEl.style.display = 'block';
+    }
+  })();
+
+  // ── 混合級配曲線圖（手繪）──
+  (()=>{
+    const series=[
+      {label:'理想曲線', data:calcResult.YT,           color:'#1d4ed8', width:2.5, dot:true},
+      {label:'混合級配', data:calcResult.mixedCurve,   color:'#dc2626', width:2.5, dash:[8,4], dot:true},
+      {label:names[0],   data:calcResult.aggs.fs,       color:'rgba(29,78,216,.4)', width:1, dash:[3,4]},
+      {label:names[1],   data:calcResult.aggs.cs,       color:'rgba(147,51,234,.4)',width:1, dash:[3,4]},
+      {label:names[2],   data:calcResult.aggs.fg,       color:'rgba(22,163,74,.4)', width:1, dash:[3,4]},
+      {label:names[3],   data:calcResult.aggs.cg,       color:'rgba(180,120,0,.4)', width:1, dash:[3,4]},
+    ];
+    renderLineToDataURL(series, 660, 440, url=>{
+      const img=document.getElementById('rpt-mix-img');
+      const ph =document.getElementById('rpt-mix-ph');
+      if(img){ img.src=url; img.style.display='block'; }
+      if(ph)  ph.style.display='none';
+    });
+  })();
+
+  // ── S 值比較圖（手繪長條）──
+  (()=>{
+    const combos=calcResult.combos;
+    const sVals =combos.map(c=>+(c.S.toFixed(2)));
+    const minS  =Math.min(...sVals);
+    const bgC   =sVals.map((v,i)=>i===combos.length-1?'#16a34a':v===minS?'#2563eb':'#cbd5e1');
+    renderBarToDataURL(
+      combos.map(c=>c.label), sVals, bgC, 660, 280, 'S 值 (%)',
+      url=>{
+        const img=document.getElementById('rpt-sbar-img');
+        const ph =document.getElementById('rpt-sbar-ph');
+        if(img){ img.src=url; img.style.display='block'; }
+        if(ph)  ph.style.display='none';
+      }
+    );
+  })();
+
+  // ── 四、級配偏差評估 ──
+  document.getElementById('rpt-sieve-table').innerHTML=`
+    <thead><tr><th>篩號(mm)</th><th>ASTM</th><th>理想 YTᵢ(%)</th><th>混合 Yᵢ(%)</th><th>偏差(%)</th><th>判定</th></tr></thead>
+    <tbody>${ALL_MM_ASC.map((mm,i)=>{
+      const d=calcResult.mixedCurve[i]-calcResult.YT[i];
+      const abs=Math.abs(d);
+      const judge=abs<3?'✔ 優良':abs<6?'△ 良好':'✗ 偏大';
+      const jcol =abs<3?'#3fb950':abs<6?'#e3b341':'#f78166';
+      return `<tr>
+        <td class="mono">${ALL_LABELS[i]}</td>
+        <td class="astm-label">${getASTMLabel(mm)}</td>
+        <td class="mono">${calcResult.YT[i].toFixed(2)}</td>
+        <td class="mono">${calcResult.mixedCurve[i].toFixed(2)}</td>
+        <td class="mono">${d>=0?'+':''}${d.toFixed(2)}</td>
+        <td style="color:${jcol};font-size:11px">${judge}</td>
+      </tr>`;}).join('')}</tbody>`;
+
+  // ── 五、結論與建議 ──
+  const grade  = S<3?'優良 (S<3%)':S<5?'良好 (S<5%)':S<8?'正常 (S<8%)':'較差 (S≥8%)';
+  const gc     = S<3?'#3fb950':S<5?'#58a6ff':S<8?'#e3b341':'#f78166';
+  document.getElementById('rpt-conclusion-body').innerHTML=`
+    <div style="line-height:2.2;color:var(--text3);font-size:13px">
+      <p>1. 篩分析依 ASTM C136 規定篩號，細骨材篩號 3/8"~#200，粗骨材篩號 2"~#4。</p>
+      <p>2. 採用轉化 Fuller 曲線，n = ${currentN}，D₀ = ${x0v} mm，Dmax = ${xmv} mm；方程式：YTi = ${Tn} × (Di − ${x0v})<sup>${currentN}</sup>。</p>
+      <p>3. 以數值搜尋法(步長 ${(parseFloat(step)*100).toFixed(1)}%)窮竭搜尋最佳混合比例，最終 <strong style="color:${gc}">S = ${S.toFixed(2)}%，級配品質：${grade}</strong>。</p>
+      <p>4. 建議混合比：${names.map((n,i)=>`<strong style="color:${colors[i]}">${n} ${(K[i]*100).toFixed(1)}%</strong>`).join('、')}。</p>
+      <p>5. 實際施工請依現場篩分析結果核對，並視工地工作性需求適當調整比例。</p>
+    </div>`;
+}
+
+// ── 列印：先更新報告再 print ──
+function printReport(){
+  buildReport();
+  setTimeout(()=>window.print(), 300);
+}
+</script>
+</body>
+</html>
